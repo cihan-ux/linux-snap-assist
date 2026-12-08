@@ -95,4 +95,4 @@ Bug reports and pull requests are welcome. Please include your distribution, des
 
 ## License
 
-MIT — see [LICENSE](LICENSE). This independent project is not affiliated with Microsoft or Linux Mint.
+MIT — see [LICENSE](LICENSE).
