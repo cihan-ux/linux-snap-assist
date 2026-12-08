@@ -2,7 +2,14 @@
 
 Windows-inspired window suggestions for Linux desktops running X11. Linux Snap Assist complements your existing window manager's native tiling: after you snap a window to the left or right half of the screen, select another window to fill the opposite half.
 
-**Version:** 0.3 · **License:** MIT
+**License:** MIT
+
+## Editions
+
+- **ZZZ-Snap v0.6 (antiX / IceWM):** A lightweight native C/X11 window snapping and assist utility designed for low RAM usage. [Download and installation instructions](antix/README.md).
+- **Linux Snap Assist v0.3 (XFCE):** Python-based window suggestions for X11. See the instructions below.
+
+## XFCE edition v0.3
 
 [Turkish documentation / Türkçe](README.tr.md)
 
