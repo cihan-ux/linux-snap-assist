@@ -47,7 +47,7 @@ sh install.sh
 
 ## RAM kullanımı
 
-**Ölçülen RAM kullanımı: yaklaşık 3,1 MiB (3.208 KiB RSS).** Ölçüm, 4 GB RAM'li Grundig dizüstü bilgisayarda antiX 26.1 ve IceWM 4.1.0 üzerinde yapıldı. Bu tek bir süreç belleği ölçümüdür; ortalama veya garanti edilen maksimum değer değildir.
+**Ölçülen RAM kullanımı: yaklaşık 3,1 MiB (3.208 KiB RSS).** Ölçüm, antiX 26.1 ve IceWM 4.1.0 üzerinde yapıldı. Bu tek bir süreç belleği ölçümüdür; ortalama veya garanti edilen maksimum değer değildir.
 
 ZZZ-Snap yerel bir C uygulamasıdır. Python veya GTK gerektirmez; pencere simgelerini yalnızca seçim paneli açıldığında yükler. Gerçek RAM tüketimi sisteme ve açık pencerelere göre değişir.
 
