@@ -1,59 +1,76 @@
-# Linux Snap Assist
+# ZZZ-Snap v1.0
 
-X11 kullanan Linux masaüstleri için Windows benzeri pencere önerme uygulaması. Masaüstünün mevcut pencere yaslama özelliğini değiştirmez. Pencereyi sağa veya sola yasladığında boş yarıya yerleştirebileceğin diğer pencereleri gösterir.
+antiX Linux ve IceWM (X11) için geliştirilmiş hafif bir pencere hizalama ve Snap Assist uygulamasıdır. Eski bilgisayarlar ve düşük RAM kullanımı düşünülerek C ve Xlib ile yazılmıştır.
 
-**Lisans:** MIT
+[English README](README.md)
 
-## Sürümler
-
-- **ZZZ-Snap v1.0 (antiX / IceWM):** Düşük RAM kullanımı hedefleyen, C ve X11 ile yazılmış hafif pencere hizalama uygulaması. [İndirme ve kurulum](antix/README.md#türkçe).
-- **Linux Snap Assist v0.3 (XFCE):** Python tabanlı X11 pencere önerme uygulaması. Aşağıdaki yönergeleri kullanabilirsin.
-
-## XFCE sürümü v0.3
-
-[English documentation](README.md)
+**İndir:** [ZZZ-Snap-v1.0.zip](antix/ZZZ-Snap-v1.0.zip) (x86-64, yaklaşık 31 KiB).
 
 ## Özellikler
 
-- Sağ ve sol yarıya yerleşen pencereleri algılar.
-- Açık pencerelerin önizlemelerini, önizleme alınamazsa uygulama simgelerini gösterir.
-- Bir pencere seçildiğinde boş yarıya yerleştirir.
-- Boşluğa tıklayarak veya Esc ile kapanır.
-- Sürekli ekran görüntüsü almaz; önizlemeler yalnızca panel açıldığında oluşturulur. Uygulama ağ bağlantısı veya telemetri kullanmaz.
+- Pencereleri ekranın sağ ve sol yarısına ya da köşelerine sürükleyerek yerleştirme.
+- Üst kenara sürükleyerek pencereyi büyütme.
+- Büyütülmüş pencereyi aşağı çekerek önceki boyutuna döndürme ve fareyle taşımaya devam etme.
+- Yaslama öncesi normal pencere boyutlarını hatırlama.
+- Ekranın boş kısmına yerleştirilecek diğer pencereyi büyük uygulama simgeleriyle seçme.
+- Klavye ile gezinme, Esc veya boşluğa tıklayarak seçim panelini kapatma.
+- Düşük kaynak kullanımı ve oturum açıldığında otomatik başlatma.
+
+## Kurulum (antiX / IceWM)
+
+IceWM masaüstü oturumunda ZIP dosyasını indir ve ayıkla. Ayıklanan klasörün bulunduğu dizinde terminal aç:
+
+```bash
+sh zzz-snap-v10/install.sh
+```
+
+Alternatif olarak depoyu klonlayabilirsin:
+
+```bash
+git clone https://github.com/cihan-ux/linux-snap-assist.git
+cd linux-snap-assist/antix
+sh install.sh
+```
+
+Kurulum için sudo gerekmez. Hazır çalıştırılabilir dosya x86-64 mimarisi içindir; libX11 ve IceWM'in `icesh` aracını gerektirir.
+
+## Kaynaktan derleme
+
+Depo ana dizininden:
+
+```bash
+cd antix
+sudo apt install build-essential libx11-dev
+gcc -O2 zzz-snap.c -o zzz-snap -lX11
+sh install.sh
+```
+
+## RAM kullanımı
+
+ZZZ-Snap yerel bir C uygulamasıdır. Python veya GTK gerektirmez; pencere simgelerini yalnızca seçim paneli açıldığında yükler. Gerçek RAM tüketimi sisteme ve açık pencerelere göre değişir.
+
+Çalışırken RAM kullanımını KiB cinsinden görmek için:
+
+```bash
+ps -C zzz-snap -o pid,rss,%mem,comm
+```
 
 ## Uyumluluk
 
-Linux Mint XFCE (X11) üzerinde kullanıcı tarafından test edildi. Cinnamon, MATE ve IceWM üzerinde henüz test edilmedi. Wayland desteklenmez. Arayüz şu anda Türkçedir. Ekranın yarısına elle boyutlandırılan bazı pencereler de paneli tetikleyebilir. Önizlemeler kompozitör desteğine bağlıdır. Bazı uygulamalar pencere boyutunu sınırlayabilir. Çoklu monitör kullanımı gerçek masaüstünde doğrulanmadı.
+- antiX 26.1, IceWM 4.1.0 ve X11 üzerinde kullanıcı tarafından test edildi.
+- Yedi otomatik geometri testi geçti.
+- Diğer dağıtımların IceWM oturumlarında çalışma durumu doğrulanmadı.
+- Wayland ve diğer pencere yöneticileri bu sürümün destek kapsamı dışındadır.
+- Arayüz Türkçedir.
 
-## Kurulum
+[Ayrıntılı sürüm ve kurulum bilgileri](antix/README.md#türkçe).
 
-```bash
-sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 python3-xlib python3-pil
-```
+## Önceki sürüm
 
-Depoyu indir veya klonla. Dosyanın bulunduğu klasörde terminal aç:
+Eski Python/XFCE prototipi [snap-assist.py](snap-assist.py) dosyasında korunmaktadır. ZZZ-Snap v1.0'dan ayrı bir uygulamadır. [Eski kurulum bilgileri](https://github.com/cihan-ux/linux-snap-assist/blob/2bbb3ed54e26584fd83252eaa432f0571a7cb744/README.tr.md) depo geçmişindedir.
 
-```bash
-/usr/bin/python3 snap-assist.py
-```
+## Katkı ve lisans
 
-Birden fazla pencere aç ve birini ekranın sağına veya soluna yasla. Diğer pencereyi panelden seç. Uygulamayı durdurmak için terminalde Ctrl+C kullan.
+Hata bildirimlerine ve katkılara açıktır. Bildirimlerde dağıtımını, IceWM sürümünü ve hatayı yeniden oluşturma adımlarını belirt.
 
-Otomatik başlangıç ve kaldırma komutları için [README.md](README.md#start-automatically-on-login) dosyasına bak.
-
-## Test
-
-```bash
-python3 snap-assist.py --self-test
-python3 -m py_compile snap-assist.py
-```
-
-Bu kontroller geometri ve durum geçişlerini doğrular; grafik arayüz testlerinin yerine geçmez.
-
-## Katkı
-
-Hata bildirimlerine ve katkılara açıktır. Dağıtımını, masaüstü ortamını, oturum türünü ve hatayı yeniden oluşturma adımlarını belirt. Ekran görüntülerinde kişisel bilgileri paylaşma.
-
-## Lisans
-
-MIT — [LICENSE](LICENSE). Microsoft ve Linux Mint ile resmi bağlantısı olmayan bağımsız bir projedir.
+MIT — [LICENSE](LICENSE).
