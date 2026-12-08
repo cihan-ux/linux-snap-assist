@@ -54,13 +54,13 @@ Use the build command from this directory in an IceWM session.
 
 ## RAM usage
 
+**Measured RAM usage: approximately 3.1 MiB (3,208 KiB RSS)** on antiX 26.1 with IceWM 4.1.0, on a Grundig laptop with 4 GB RAM. This is a single process-memory measurement, not a guaranteed maximum or an average.
+
 The application is designed for a low memory footprint and older hardware. It uses a native executable and fills the chooser's icons on demand. Actual RAM usage depends on your system and open windows. To see resident memory in KiB while running:
 
 ```bash
 ps -C zzz-snap -o pid,rss,%mem,comm
 ```
-
-No fixed memory benchmark is claimed here.
 
 ## Compatibility and license
 
@@ -99,6 +99,8 @@ sh install.sh
 ```
 
 Hazır çalıştırılabilir dosya x86-64 içindir. Kurulum için sudo gerekmez. Kaynaktan derlemek için yukarıdaki **Build from source** bölümünü kullanabilirsin.
+
+**Ölçülen RAM kullanımı: yaklaşık 3,1 MiB (3.208 KiB RSS).** Ölçüm, 4 GB RAM'li Grundig dizüstü bilgisayarda antiX 26.1 ve IceWM 4.1.0 üzerinde yapıldı. Bu tek bir süreç belleği ölçümüdür; ortalama veya garanti edilen maksimum değer değildir.
 
 RAM kullanımını KiB cinsinden görmek için:
 
