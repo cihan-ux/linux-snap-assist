@@ -30,4 +30,4 @@ else
     mkdir -p "$HOME/.config/autostart"
     printf '[Desktop Entry]\nType=Application\nName=ZZZ Snap\nExec=%s\nTerminal=false\n' "$bin" > "$HOME/.config/autostart/zzz-snap.desktop"
 fi
-echo 'ZZZ Snap 0.6 calisiyor. Snap Assist aktif.'
+echo 'ZZZ Snap 1.0 calisiyor. Snap Assist aktif.'

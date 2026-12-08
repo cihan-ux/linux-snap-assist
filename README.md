@@ -6,7 +6,7 @@ Windows-inspired window suggestions for Linux desktops running X11. Linux Snap A
 
 ## Editions
 
-- **ZZZ-Snap v0.6 (antiX / IceWM):** A lightweight native C/X11 window snapping and assist utility designed for low RAM usage. [Download and installation instructions](antix/README.md).
+- **ZZZ-Snap v1.0 (antiX / IceWM):** A lightweight native C/X11 window snapping and assist utility designed for low RAM usage. [Download and installation instructions](antix/README.md).
 - **Linux Snap Assist v0.3 (XFCE):** Python-based window suggestions for X11. See the instructions below.
 
 ## XFCE edition v0.3

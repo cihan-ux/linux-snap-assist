@@ -16,7 +16,7 @@
 #include <string.h>
 
 typedef struct {int x,y,w,h;} Rect;
-static Display *d; static Window root; static Atom active,clients,extents,state,maxv,maxh,fullscreen,moveresize; static volatile sig_atomic_t running=1; static int debug;
+static Display *d; static Window root; static Atom active,clients,extents,state,maxv,maxh,fullscreen,moveresize,interactive_move,normal_size; static volatile sig_atomic_t running=1; static int debug;
 static Atom desktop,currentdesk,workarea,wtype,normaltype,skipbar,wmname,utf8;
 static void stop(int s){(void)s;running=0;}
 static int err(Display *a,XErrorEvent *b){(void)a;(void)b;return 0;}
@@ -68,9 +68,87 @@ static unsigned coverage(Rect a,Rect r){int tol=32;unsigned bits=0;if(r.x<a.x-to
  if(rr>l&&b>t&&10L*(rr-l)*(b-t)>=8L*(x1-x0)*(y1-y0))bits|=1u<<i;}return bits;}
 static int occupied(Window exclude,Rect a){unsigned long n,*p=prop(root,clients,&n);unsigned bits=0;for(unsigned long i=0;p&&i<n;i++){Window w=p[i];XWindowAttributes at;Rect g;if(!eligible(w,exclude)||!XGetWindowAttributes(d,w,&at)||at.map_state!=IsViewable||max_flags(w)>=3||!outer_geom(w,&g))continue;bits|=coverage(a,g);if(bits==15)break;}if(p)XFree(p);return bits==15;}
 
+/* Remember unsnapped client dimensions on the client itself. The X server
+   discards this property when the window closes, avoiding stale XID entries. */
+static int near_size(int value,int expected){
+    return abs(value-expected)<=32;
+}
+static int tiled_size(Rect a,Rect outer){
+    return near_size(outer.w,a.w/2)
+        &&(near_size(outer.h,a.h)||near_size(outer.h,a.h/2));
+}
+static int fills_axis(int value,int span){
+    return span>0&&value>=span*9/10;
+}
+static void remember_normal_size(Window w){
+    Rect g,o,a=area();
+    if(max_flags(w)!=0||!geom(w,&g)||!outer_geom(w,&o))return;
+    if(tiled_size(a,o)||fills_axis(o.h,a.h)||fills_axis(o.w,a.w))return;
+    if(g.w<1||g.h<1)return;
+    unsigned long values[2]={(unsigned long)g.w,(unsigned long)g.h};
+    XChangeProperty(d,w,normal_size,XA_CARDINAL,32,PropModeReplace,
+                    (unsigned char*)values,2);
+    XFlush(d);
+    if(debug)fprintf(stderr,"normal: remember 0x%lx %dx%d\n",w,g.w,g.h);
+}
+/* Keep genuine normal sizes; when a prior half/quarter snap is the
+   restored geometry, prefer the pre-snap dimensions if known.
+   Limit an axis that still consumes almost the entire work area. */
+static Rect restore_target(Rect a,Rect client,Rect outer,Rect saved){
+    Rect target=client;
+    int dw=outer.w-client.w,dh=outer.h-client.h;
+    if(dw<0||dw>256)dw=0;
+    if(dh<0||dh>256)dh=0;
+    if(tiled_size(a,outer)&&saved.w>0&&saved.h>0){
+        target.w=saved.w;target.h=saved.h;
+    }
+    if(fills_axis(target.w+dw,a.w))target.w=a.w*3/4-dw;
+    if(fills_axis(target.h+dh,a.h))target.h=a.h*2/3-dh;
+    if(target.w<1)target.w=client.w;
+    if(target.h<1)target.h=client.h;
+    return target;
+}
+static Rect restore_dimensions(Window w,Rect g){
+    Rect o=g,a=area(),saved={0};
+    outer_geom(w,&o);
+    unsigned long n,*p=prop(w,normal_size,&n);
+    if(p&&n==2&&p[0]>0&&p[0]<65536&&p[1]>0&&p[1]<65536){
+        saved.w=(int)p[0];saved.h=(int)p[1];
+    }
+    if(p)XFree(p);
+    Rect target=restore_target(a,g,o,saved);
+    if(target.w==g.w&&target.h==g.h)return g;
+    XSizeHints hints;long supplied;
+    if(XGetWMNormalHints(d,w,&hints,&supplied)&&(hints.flags&PMinSize)){
+        if(target.w<hints.min_width)target.w=hints.min_width;
+        if(target.h<hints.min_height)target.h=hints.min_height;
+    }
+    if(target.w==g.w&&target.h==g.h)return g;
+    fprintf(stderr,"restore: size %dx%d -> %dx%d (saved %dx%d)\n",
+            g.w,g.h,target.w,target.h,saved.w,saved.h);
+    /* Request only size; cursor placement happens after geometry settles. */
+    sendmsg(w,moveresize,StaticGravity|(1L<<10)|(1L<<11)|(2L<<12),
+            0,0,target.w,target.h);
+    Rect actual=g;
+    int stable=0;
+    for(int i=0;i<24;i++){
+        nap(5);
+        Rect next;
+        if(!geom(w,&next))break;
+        if(next.w==target.w&&next.h==target.h){actual=next;break;}
+        if(next.w!=g.w||next.h!=g.h){
+            if(next.w==actual.w&&next.h==actual.h)stable++;else stable=0;
+            if(stable>=2){actual=next;break;}
+        }
+        actual=next;
+    }
+    fprintf(stderr,"restore: actual size %dx%d\n",actual.w,actual.h);
+    return actual;
+}
 static int tile(Window w,int z,int activate){
+ remember_normal_size(w);
  if(z==7)return ice(w,z,activate);int flags=max_flags(w);if(flags&4)return 0;
- if(flags&3){restore(w);for(int i=0;i<30&&(max_flags(w)&3);i++)nap(15);if(max_flags(w)&3){fprintf(stderr,"snap: maximize state did not clear\n");return 0;}nap(35);}
+ if(flags&3){restore(w);for(int i=0;i<30&&(max_flags(w)&3);i++)nap(15);if(max_flags(w)&3){fprintf(stderr,"snap: maximize state did not clear\n");return 0;}nap(35);remember_normal_size(w);}
  return ice(w,z,activate);
 }
 enum { ICON = 64, ROW_TOP = 38, ROW_HEIGHT = 72, ROW_STEP = 80 };
@@ -181,35 +259,130 @@ static void assist(Window exclude,int z){
  if(pg==GrabSuccess){for(int i=0;i<80;i++){Window rt,ch;int rx,ry,wx,wy;unsigned int mask;if(!XQueryPointer(d,root,&rt,&ch,&rx,&ry,&wx,&wy,&mask)||!(mask&Button1Mask))break;nap(15);}XUngrabPointer(d,CurrentTime);}if(kg==GrabSuccess)XUngrabKeyboard(d,CurrentTime);for(int i=0;i<count;i++)if(icons[i])XFreePixmap(d,icons[i]);if(fs)XFreeFontSet(d,fs);XFreeGC(d,gc);XDestroyWindow(d,win);XSync(d,False);while(XPending(d)){XEvent e;XNextEvent(d,&e);}if(chosen>=0&&running&&eligible(list[chosen],exclude))tile(list[chosen],target,1);
 }
 static void snap(Window w,int z){if(tile(w,z,0)){nap(150);assist(w,z);}}
-static int restore_position(Window w,Rect start,int sx,int x,int y,int *offx,int *offy){restore(w);Rect g;int ok=0;for(int i=0;i<20;i++){nap(15);if(!maximized(w)&&geom(w,&g)){ok=1;break;}}if(!ok)return 0;double ratio=(double)(sx-start.x)/(start.w>0?start.w:1);if(ratio<0.05)ratio=0.05;if(ratio>0.95)ratio=0.95;*offx=(int)(g.w*ratio);unsigned long n,*p=prop(w,extents,&n);int t=p&&n>=4?(int)p[2]:24;if(p)XFree(p);*offy=t>=8?-t/2:12;follow(w,x,y,*offx,*offy);return 1;}
+/* EWMH _NET_WM_MOVERESIZE_CANCEL ends IceWM's interactive move.
+   Never send a synthetic physical release: acquire the pointer only
+   after the WM has relinquished its own grab. */
+static int grab_drag(void){
+    return XGrabPointer(d,root,False,ButtonReleaseMask|PointerMotionMask,
+                       GrabModeAsync,GrabModeAsync,None,None,CurrentTime);
+}
+static int pointer_position(int *x,int *y,unsigned int *mask){
+    Window rt,ch;int wx,wy;
+    return XQueryPointer(d,root,&rt,&ch,x,y,&wx,&wy,mask);
+}
+static int button_down(void){
+    int x,y;unsigned int mask;
+    return pointer_position(&x,&y,&mask)&&(mask&Button1Mask);
+}
+static int busy_grab(int status){
+    return status==AlreadyGrabbed||status==GrabFrozen;
+}
+static int grab_maximized_drag(Window w,int x,int y,int title_kind,int *had_grab){
+    int status=grab_drag();
+    *had_grab=busy_grab(status);
+    fprintf(stderr,"restore: title=%d initial grab=%d\n",title_kind,status);
+    if(status==GrabSuccess){
+        /* For CSD, a free pointer is not proof of a window drag:
+           a tab or toolbar interaction must not be intercepted. */
+        if(title_kind==1&&button_down())return GrabSuccess;
+        XUngrabPointer(d,CurrentTime);
+        return AlreadyGrabbed;
+    }
+    if(!busy_grab(status)||!button_down()||focused()!=w||!maximized(w))
+        return status;
+    /* Direction 11 is EWMH CANCEL; button 1 and source 2 (pager). */
+    sendmsg(w,interactive_move,x,y,11,Button1,2);
+    fprintf(stderr,"restore: requested EWMH drag cancel\n");
+    for(int i=0;i<(title_kind==2?8:20)&&running&&button_down();i++){
+        status=grab_drag();
+        if(status==GrabSuccess){
+            if(button_down()){
+                fprintf(stderr,"restore: drag handoff accepted\n");
+                return status;
+            }
+            XUngrabPointer(d,CurrentTime);
+            return AlreadyGrabbed;
+        }
+        if(!busy_grab(status))break;
+        nap(5);
+    }
+    fprintf(stderr,"restore: handoff unavailable, grab=%d\n",status);
+    return status;
+}
+static int restore_position(Window w,Rect start,int sx,int sy,int x,int y,
+                            int live,int *offx,int *offy){
+    restore(w);
+    Rect g;int ok=0;
+    for(int i=0;i<30;i++){
+        nap(5);
+        if(!maximized(w)&&geom(w,&g)){
+            ok=1;
+            if(g.w!=start.w||g.h!=start.h||i>=10)break;
+        }
+    }
+    if(!ok)return 0;
+    g=restore_dimensions(w,g);
+    double ratio=(double)(sx-start.x)/(start.w>0?start.w:1);
+    if(ratio<0.05)ratio=0.05;
+    if(ratio>0.95)ratio=0.95;
+    *offx=(int)(g.w*ratio);
+    unsigned long n,*p=prop(w,extents,&n);
+    int t=p&&n>=4?(int)p[2]:24;if(p)XFree(p);
+    *offy=t>=8?-t/2:12;
+    if(t>=8&&sy<start.y){
+        int original=sy-start.y;
+        if(original>=-t&&original<0)*offy=original;
+    }
+    if(live){unsigned int mask;pointer_position(&x,&y,&mask);}
+    follow(w,x,y,*offx,*offy);
+    return 1;
+}
 int main(int argc,char **argv){
- for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--debug"))debug=1;else if(!strcmp(argv[i],"--no-assist"))assist_enabled=0;else{puts("ZZZ Snap 0.6 [--debug] [--no-assist]");return 0;}}
+ for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--debug"))debug=1;else if(!strcmp(argv[i],"--no-assist"))assist_enabled=0;else{puts("ZZZ Snap 1.0 [--debug] [--no-assist]");return 0;}}
  setlocale(LC_CTYPE,"");d=XOpenDisplay(NULL);if(!d)return 1;root=DefaultRootWindow(d);XSetErrorHandler(err);
  active=XInternAtom(d,"_NET_ACTIVE_WINDOW",False);clients=XInternAtom(d,"_NET_CLIENT_LIST_STACKING",False);extents=XInternAtom(d,"_NET_FRAME_EXTENTS",False);
- state=XInternAtom(d,"_NET_WM_STATE",False);maxv=XInternAtom(d,"_NET_WM_STATE_MAXIMIZED_VERT",False);maxh=XInternAtom(d,"_NET_WM_STATE_MAXIMIZED_HORZ",False);fullscreen=XInternAtom(d,"_NET_WM_STATE_FULLSCREEN",False);moveresize=XInternAtom(d,"_NET_MOVERESIZE_WINDOW",False);
+ state=XInternAtom(d,"_NET_WM_STATE",False);maxv=XInternAtom(d,"_NET_WM_STATE_MAXIMIZED_VERT",False);maxh=XInternAtom(d,"_NET_WM_STATE_MAXIMIZED_HORZ",False);fullscreen=XInternAtom(d,"_NET_WM_STATE_FULLSCREEN",False);moveresize=XInternAtom(d,"_NET_MOVERESIZE_WINDOW",False);interactive_move=XInternAtom(d,"_NET_WM_MOVERESIZE",False);normal_size=XInternAtom(d,"_ZZZ_SNAP_NORMAL_SIZE",False);
  desktop=XInternAtom(d,"_NET_WM_DESKTOP",False);currentdesk=XInternAtom(d,"_NET_CURRENT_DESKTOP",False);workarea=XInternAtom(d,"_NET_WORKAREA",False);wtype=XInternAtom(d,"_NET_WM_WINDOW_TYPE",False);normaltype=XInternAtom(d,"_NET_WM_WINDOW_TYPE_NORMAL",False);skipbar=XInternAtom(d,"_NET_WM_STATE_SKIP_TASKBAR",False);wmname=XInternAtom(d,"_NET_WM_NAME",False);utf8=XInternAtom(d,"UTF8_STRING",False);
- char lock[512];const char *r=getenv("XDG_RUNTIME_DIR");if(r&&*r)snprintf(lock,sizeof lock,"%s/zzz-snap.lock",r);else snprintf(lock,sizeof lock,"/tmp/zzz-snap-%lu.lock",(unsigned long)getuid());int fd=open(lock,O_CREAT|O_RDWR|O_NOFOLLOW,0600);if(fd<0||flock(fd,LOCK_EX|LOCK_NB))return 1;fcntl(fd,F_SETFD,FD_CLOEXEC);signal(SIGINT,stop);signal(SIGTERM,stop);fprintf(stderr,"ZZZ Snap 0.6 ready\n");
- int was=0,sx=0,sy=0,moved=0,px=0,py=0,can_restore=0,drag_title=0,restored=0,owned=0,deferred=0,offx=0,offy=0,lx=0,ly=0;Window w=None,hover=None;Rect start={0},prev={0};
+ char lock[512];const char *r=getenv("XDG_RUNTIME_DIR");if(r&&*r)snprintf(lock,sizeof lock,"%s/zzz-snap.lock",r);else snprintf(lock,sizeof lock,"/tmp/zzz-snap-%lu.lock",(unsigned long)getuid());int fd=open(lock,O_CREAT|O_RDWR|O_NOFOLLOW,0600);if(fd<0||flock(fd,LOCK_EX|LOCK_NB))return 1;fcntl(fd,F_SETFD,FD_CLOEXEC);signal(SIGINT,stop);signal(SIGTERM,stop);fprintf(stderr,"ZZZ Snap 1.0 ready\n");
+ int was=0,sx=0,sy=0,moved=0,px=0,py=0,can_restore=0,drag_title=0,restored=0,owned=0,tracking=0,deferred=0,offx=0,offy=0,lx=0,ly=0;Window w=None,hover=None;Rect start={0},prev={0};
  while(running){Window rt,child;int x,y,wx,wy;unsigned int mask;if(!XQueryPointer(d,root,&rt,&child,&x,&y,&wx,&wy,&mask)){nap(50);continue;}int down=!!(mask&Button1Mask);
- if(down&&!was){w=pick(child,x,y,&start);sx=x;sy=y;moved=0;restored=0;can_restore=0;drag_title=0;owned=0;deferred=0;
+ if(down&&!was){w=pick(child,x,y,&start);sx=x;sy=y;moved=0;restored=0;can_restore=0;drag_title=0;owned=0;tracking=0;deferred=0;
  if(hover&&w==hover&&abs(x-px)+abs(y-py)<24){start=prev;sx=px;sy=py;}if(!w&&hover&&abs(x-px)+abs(y-py)<24){w=hover;start=prev;sx=px;sy=py;}
  if(w){drag_title=title_hit(w,start,sx,sy);if(maximized(w))can_restore=drag_title;}
  if(debug)fprintf(stderr,"press x=%d y=%d window=0x%lx restore-candidate=%d\n",x,y,w,can_restore);
  }else if(down&&w){if(abs(x-sx)+abs(y-sy)>12)moved=1;
- if(can_restore&&!restored&&!deferred&&y-sy>=14){
- if(can_restore==2){deferred=1;fprintf(stderr,"restore: Firefox CSD, defer to release\n");}else{
- /* Never fight IceWM's active drag: only move while we own the pointer. */
- int grab=XGrabPointer(d,root,False,ButtonReleaseMask|PointerMotionMask,GrabModeAsync,GrabModeAsync,None,None,CurrentTime);
- if(grab==GrabSuccess){owned=1;restored=restore_position(w,start,sx,x,y,&offx,&offy);if(!restored){XUngrabPointer(d,CurrentTime);owned=0;deferred=1;}else{lx=x;ly=y;fprintf(stderr,"restore: exclusive drag\n");}}
- else{deferred=1;fprintf(stderr,"restore: WM owns pointer, defer until release (%d)\n",grab);}
- }}
- if(owned){while(XPending(d)){XEvent e;XNextEvent(d,&e);}if(restored&&(x!=lx||y!=ly)){follow(w,x,y,offx,offy);lx=x;ly=y;}}
+ /* Native bars use the existing handoff. Firefox's client-side
+    title strip needs a stronger downward gesture before nonexclusive
+    tracking, since its client can retain the pointer grab. */
+ if(can_restore&&!restored&&!deferred&&y-sy>=(can_restore==2?30:14)){
+ int had_grab=0;
+ int grab=grab_maximized_drag(w,x,y,can_restore,&had_grab);
+ int csd_track=can_restore==2&&had_grab&&busy_grab(grab)
+     &&sy>=start.y&&sy-start.y<=12&&abs(x-sx)<=y-sy+20
+     &&focused()==w&&maximized(w)&&button_down();
+ if(grab==GrabSuccess||csd_track){
+     owned=grab==GrabSuccess;
+     restored=restore_position(w,start,sx,sy,x,y,1,&offx,&offy);
+     if(!restored){
+         if(owned)XUngrabPointer(d,CurrentTime);
+         owned=0;tracking=0;deferred=1;
+     }else{
+         tracking=1;lx=x;ly=y;
+         fprintf(stderr,"restore: live drag (%s)\n",owned?"exclusive":"CSD nonexclusive");
+     }
+ }else{deferred=1;fprintf(stderr,"restore: fallback until release (%d)\n",grab);}
+ }
+ if(owned){while(XPending(d)){XEvent e;XNextEvent(d,&e);}}
+ if(tracking&&restored&&(x!=lx||y!=ly)){
+     follow(w,x,y,offx,offy);lx=x;ly=y;
+ }
  }else if(!down&&was){int z=zone(x,y);if(abs(x-sx)+abs(y-sy)>12)moved=1;if(debug)fprintf(stderr,"release x=%d y=%d zone=%d moved=%d window=0x%lx restored=%d\n",x,y,z,moved,w,restored);
  if(owned){XUngrabPointer(d,CurrentTime);XSync(d,False);owned=0;while(XPending(d)){XEvent e;XNextEvent(d,&e);}}
- if(w&&can_restore&&!restored&&(deferred||y-sy>=14)&& (can_restore!=2||(y-sy>=35&&focused()==w))){deferred=1;nap(140);if(maximized(w)){restored=restore_position(w,start,sx,x,y,&offx,&offy);if(restored)fprintf(stderr,"restore: single move after release\n");}else restored=1;}
+ if(w&&can_restore&&!restored&&(deferred||y-sy>=14)&& (can_restore!=2||(y-sy>=35&&focused()==w))){deferred=1;nap(140);if(maximized(w)){restored=restore_position(w,start,sx,sy,x,y,0,&offx,&offy);if(restored)fprintf(stderr,"restore: single move after release\n");}else restored=1;}
+ if(debug&&tracking&&w){Rect end;XSync(d,False);if(geom(w,&end))fprintf(stderr,"restore: tracked end x=%d y=%d pointer=%d,%d\n",end.x,end.y,x,y);}
  if(restored&&w){if(z){nap(140);snap(w,z);}else if(!deferred&& (x!=lx||y!=ly))follow(w,x,y,offx,offy);}
- else if(z&&moved&&w){nap(140);Rect end;if(geom(w,&end)){int delta=abs(end.x-start.x)+abs(end.y-start.y);int resize=abs(end.w-start.w)+abs(end.h-start.h);if(debug)fprintf(stderr,"window movement=%d size change=%d\n",delta,resize);if((delta>8&&resize<12)||(drag_title==1&&abs(x-sx)+abs(y-sy)>24)||(delta>8&&resize>=12&&max_flags(w)==3&&drag_title==2&&focused()==w))snap(w,z);}}w=None;restored=0;can_restore=0;drag_title=0;hover=None;
+ else if(z&&moved&&w){nap(140);Rect end;if(geom(w,&end)){int delta=abs(end.x-start.x)+abs(end.y-start.y);int resize=abs(end.w-start.w)+abs(end.h-start.h);if(debug)fprintf(stderr,"window movement=%d size change=%d\n",delta,resize);if((delta>8&&resize<12)||(drag_title==1&&abs(x-sx)+abs(y-sy)>24)||(delta>8&&resize>=12&&max_flags(w)==3&&drag_title==2&&focused()==w))snap(w,z);}}w=None;tracking=0;restored=0;can_restore=0;drag_title=0;hover=None;
  }
- if(!down){if(x!=px||y!=py||was||!hover)hover=pick(child,x,y,&prev);else if(hover)geom(hover,&prev);px=x;py=y;}was=down;nap(down?20:35);
+ if(!down){if(x!=px||y!=py||was||!hover)hover=pick(child,x,y,&prev);else if(hover)geom(hover,&prev);px=x;py=y;}was=down;nap(tracking?8:down?20:35);
  }XCloseDisplay(d);close(fd);return 0;
 }

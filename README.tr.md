@@ -6,7 +6,7 @@ X11 kullanan Linux masaüstleri için Windows benzeri pencere önerme uygulamas�
 
 ## Sürümler
 
-- **ZZZ-Snap v0.6 (antiX / IceWM):** Düşük RAM kullanımı hedefleyen, C ve X11 ile yazılmış hafif pencere hizalama uygulaması. [İndirme ve kurulum](antix/README.md#türkçe).
+- **ZZZ-Snap v1.0 (antiX / IceWM):** Düşük RAM kullanımı hedefleyen, C ve X11 ile yazılmış hafif pencere hizalama uygulaması. [İndirme ve kurulum](antix/README.md#türkçe).
 - **Linux Snap Assist v0.3 (XFCE):** Python tabanlı X11 pencere önerme uygulaması. Aşağıdaki yönergeleri kullanabilirsin.
 
 ## XFCE sürümü v0.3

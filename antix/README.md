@@ -1,8 +1,18 @@
-# ZZZ-Snap v0.6
+# ZZZ-Snap v1.0
 
 A lightweight window snapping and Snap Assist utility for antiX Linux and IceWM on X11. Designed for older computers and low RAM usage.
 
 [Turkish instructions / Türkçe](#türkçe)
+
+**Download:** [ZZZ-Snap-v1.0.zip](ZZZ-Snap-v1.0.zip) (x86-64, 31 KiB ZIP). Extract the archive and run `sh zzz-snap-v10/install.sh` from the directory containing the extracted folder.
+
+## What's new in 1.0
+
+- Drag a maximized window down to restore it and continue moving it while holding the mouse button.
+- Remembers regular window dimensions before snapping and uses them instead of full-height tiled dimensions when restoring.
+- If no saved size is available, reduces nearly full-screen dimensions to give the window room to move.
+- Maintains the existing Snap Assist, corner snapping and top-edge maximize behavior.
+- Manually tested and accepted by the project user on antiX with IceWM; seven automated geometry cases passed. Other distributions, unusual window decorations, minimum-size constraints and multi-monitor configurations may behave differently.
 
 ## Features
 
@@ -58,7 +68,18 @@ Intended for antiX with IceWM on X11. Other window managers and Wayland are outs
 
 ## Türkçe
 
-ZZZ-Snap v0.6, antiX Linux ve IceWM için geliştirilen düşük RAM kullanımını hedefleyen hafif bir pencere hizalama uygulamasıdır. C ve Xlib ile yazılmıştır; pencere simgelerini seçim paneli açıldığında gerektiği kadar yükler.
+**İndir:** [ZZZ-Snap-v1.0.zip](ZZZ-Snap-v1.0.zip) (x86-64). Arşivi ayıkladıktan sonra ayıklanan klasörün bulunduğu dizinden `sh zzz-snap-v10/install.sh` komutunu çalıştır.
+
+### 1.0 yenilikleri
+
+- Büyütülmüş pencereyi aşağı çekince eski boyutuna dönerek fareyi takip etme.
+- Yaslama öncesi normal pencere boyutlarını hatırlama.
+- Önceki boyut bilinmediğinde ekranı neredeyse tamamen kaplayan boyutları azaltma.
+- Mevcut Snap Assist, köşe yaslama ve üstten büyütme özelliklerini koruma.
+- antiX / IceWM üzerinde proje kullanıcısı tarafından denenip onaylandı; 7 otomatik geometri testi geçti. Diğer dağıtımlar, çoklu monitör ve özel pencere boyutu sınırları ayrıca test edilmelidir.
+
+
+ZZZ-Snap v1.0, antiX Linux ve IceWM için geliştirilen düşük RAM kullanımını hedefleyen hafif bir pencere hizalama uygulamasıdır. C ve Xlib ile yazılmıştır; pencere simgelerini seçim paneli açıldığında gerektiği kadar yükler.
 
 ### Özellikler
 
