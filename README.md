@@ -1,98 +1,78 @@
-# Linux Snap Assist
+# ZZZ-Snap v1.0
 
-Windows-inspired window suggestions for Linux desktops running X11. Linux Snap Assist complements your existing window manager's native tiling: after you snap a window to the left or right half of the screen, select another window to fill the opposite half.
+A lightweight window snapping and Snap Assist utility for antiX Linux and IceWM on X11. Designed for older computers and low RAM usage.
 
-**License:** MIT
+[Türkçe README](README.tr.md)
 
-## Editions
+**Download:** [ZZZ-Snap-v1.0.zip](antix/ZZZ-Snap-v1.0.zip) (x86-64, 31 KiB ZIP). Extract the archive and run `sh zzz-snap-v10/install.sh` from the directory containing the extracted folder.
 
-- **ZZZ-Snap v1.0 (antiX / IceWM):** A lightweight native C/X11 window snapping and assist utility designed for low RAM usage. [Download and installation instructions](antix/README.md).
-- **Linux Snap Assist v0.3 (XFCE):** Python-based window suggestions for X11. See the instructions below.
+## What's new in 1.0
 
-## XFCE edition v0.3
-
-[Turkish documentation / Türkçe](README.tr.md)
+- Drag a maximized window down to restore it and continue moving it while holding the mouse button.
+- Remembers regular window dimensions before snapping and uses them instead of full-height tiled dimensions when restoring.
+- If no saved size is available, reduces nearly full-screen dimensions to give the window room to move.
+- Maintains the existing Snap Assist, corner snapping and top-edge maximize behavior.
+- Manually tested and accepted by the project user on antiX with IceWM; seven automated geometry cases passed. Other distributions, unusual window decorations, minimum-size constraints and multi-monitor configurations may behave differently.
 
 ## Features
 
-- Detects left/right half-screen tiling without modifying the window manager settings.
-- Shows open windows on the current workspace, with local thumbnails when X11 Composite is available and application icons as a fallback.
-- Click a window to fill the opposite half; click blank space or press Esc to dismiss.
-- Captures previews only when the chooser opens, rather than continuously. No network access or telemetry in the application.
-- Supports automatic startup with a standard desktop entry.
+- Drag a window to a screen edge to snap it into a half or a corner into a quarter; drag to the top edge to maximize.
+- Choose another open window from the opposite-slot suggestion panel.
+- Large 64-pixel application icons, keyboard navigation, and dismissal with Esc or a click on empty space.
+- The suggestion panel stays closed when the destination is already filled.
+- Native C and Xlib implementation with IceWM's `icesh` tool. Icons are loaded on demand when the chooser appears. No Python interpreter or GTK toolkit is required by this edition.
+- Runs locally and supports automatic startup.
 
-## Compatibility
+## Install (antiX / IceWM, x86-64)
 
-| Desktop | Status |
-| --- | --- |
-| Linux Mint XFCE (X11) | Manually tested by the project user |
-| Cinnamon (X11) | Untested; potential compatibility |
-| MATE / IceWM (X11) | Untested; potential compatibility |
-| Wayland | Not supported |
-
-This is an early release. The application UI is currently in Turkish. It requires an X11 session and an EWMH-compatible window manager. It detects half-screen geometry, not a native tiling event, so some manually resized windows may also trigger it. Preview availability depends on the compositor. Some applications impose minimum sizes or resize increments; multi-monitor setups have not been manually tested.
-
-## Install and run (Linux Mint / Ubuntu / Debian)
-
-Install dependencies:
+Sign in to the IceWM desktop before running the installer. Download the repository ZIP from the GitHub Code menu, extract it, and open a terminal in the extracted repository directory.
 
 ```bash
-sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 python3-xlib python3-pil
+cd antix
+sh install.sh
 ```
 
-Download or clone this repository, open a terminal in its directory, and run:
+Or clone the repository:
 
 ```bash
-/usr/bin/python3 snap-assist.py
+git clone https://github.com/cihan-ux/linux-snap-assist.git
+cd linux-snap-assist/antix
+sh install.sh
 ```
 
-Open multiple applications and snap one window to the left or right using your desktop's native tiling. Choose a window from the panel. Press Ctrl+C in the terminal to stop the program.
+The included x86-64 executable requires compatible Linux libraries (including libX11) and `icesh`. The installer runs as your regular user, installs into `~/.local/bin` and sets up session startup. If you have a different CPU architecture or need to rebuild for your distribution, use the source build below.
 
-## Start automatically on login
+## Build from source
 
-From the repository directory:
+From the repository root, open a terminal:
 
 ```bash
-mkdir -p "$HOME/.local/bin" "$HOME/.config/autostart"
-cp snap-assist.py "$HOME/.local/bin/snap-assist.py"
-cat > "$HOME/.config/autostart/snap-assist.desktop" <<EOF_DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Snap Assist
-Comment=Window suggestions for X11
-Exec=/usr/bin/python3 "$HOME/.local/bin/snap-assist.py"
-Terminal=false
-StartupNotify=false
-X-GNOME-Autostart-enabled=true
-EOF_DESKTOP
+cd antix
+sudo apt install build-essential libx11-dev
+gcc -O2 zzz-snap.c -o zzz-snap -lX11
+sh install.sh
 ```
 
-Log out and back in. To stop automatic startup, disable Snap Assist in your desktop's session settings or run:
+Run these commands in an IceWM session.
+
+## RAM usage
+
+The application is designed for a low memory footprint and older hardware. It uses a native executable and fills the chooser's icons on demand. Actual RAM usage depends on your system and open windows. To see resident memory in KiB while running:
 
 ```bash
-rm -f "$HOME/.config/autostart/snap-assist.desktop"
+ps -C zzz-snap -o pid,rss,%mem,comm
 ```
 
-To uninstall, stop the running process and delete the installed script:
+No fixed memory benchmark is claimed here.
 
-```bash
-pkill -f '[s]nap-assist\.py' || true
-rm -f "$HOME/.config/autostart/snap-assist.desktop" "$HOME/.local/bin/snap-assist.py"
-```
+## Compatibility and license
 
-## Test
+Intended for antiX with IceWM on X11. Other window managers and Wayland are outside the current implementation's supported scope. The interface is currently in Turkish. Distributed under the repository's [MIT license](LICENSE).
 
-```bash
-python3 snap-assist.py --self-test
-python3 -m py_compile snap-assist.py
-```
+## Earlier edition
 
-The built-in self-test checks geometry and transition detection; it does not replace desktop integration tests.
+The older Python/XFCE prototype remains available as [snap-assist.py](snap-assist.py). It is separate from ZZZ-Snap v1.0; its [original instructions](https://github.com/cihan-ux/linux-snap-assist/blob/2bbb3ed54e26584fd83252eaa432f0571a7cb744/README.md#xfce-edition-v03) are preserved in the repository history.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Please include your distribution, desktop environment, X11 session status, monitor layout, and reproduction steps. Do not include sensitive information in screenshots or logs.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+Bug reports and contributions are welcome. Include your distribution, IceWM version, screen layout and steps to reproduce the issue. Avoid sharing sensitive information in logs or screenshots.
